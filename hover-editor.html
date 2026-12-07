@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>사진 호버 팝업 제작기</title>
+<style>
+:root{font-family:system-ui,-apple-system,'Malgun Gothic',sans-serif;color:#e7ecf5;background:#0e1421}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh}
+header{padding:18px 26px;border-bottom:1px solid #283246;background:#141d2c}
+h1{font-size:21px;margin:0 0 5px}
+.sub{font-size:13px;color:#aab8c9;margin:0}
+main{display:grid;grid-template-columns:minmax(0,1fr) 310px;gap:18px;padding:18px;max-width:1600px;margin:auto}
+.boardcol,.sidebar{min-width:0}
+.toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 12px}
+button,.uploadbtn{font:inherit;font-size:13px;display:inline-flex;align-items:center;justify-content:center;background:#273750;border:1px solid #465675;color:#f2f5fa;border-radius:8px;padding:10px 13px;cursor:pointer;white-space:nowrap}
+button:hover,.uploadbtn:hover{background:#354967}
+button.primary{background:#2463d1;border-color:#447fe4}
+button.primary:hover{background:#3576e7}
+button.active{background:#065f46;border-color:#10b981}
+button:disabled{opacity:.5;cursor:default}
+button.danger{border-color:#784454;color:#ffd6dc;background:#422633}
+input[type=file]{display:none}
+#boardFrame{padding:16px;min-height:420px;background:#1b2535;border:1px solid #34435a;border-radius:12px;display:flex;justify-content:center;align-items:center;overflow:auto}
+#board{width:max-content;max-width:100%;position:relative;line-height:0}
+#baseImage{display:block;width:auto;height:auto;max-width:100%;max-height:75vh;object-fit:contain;border-radius:4px}
+#empty{line-height:1.8;text-align:center;color:#b5c3d4;padding:50px 15px}
+.dot{position:absolute;z-index:3;transform:translate(-50%,-50%);width:20px;height:20px;border:0;padding:0;background:transparent;box-shadow:none;cursor:pointer}
+.dot::after{content:"";position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:3px;height:3px;border-radius:50%;background:#d74764;pointer-events:none}
+.dot:hover,.dot.selected{background:transparent;box-shadow:none}
+.dot:focus-visible{outline:1px dotted #8da9d7;outline-offset:0}
+#board.adding{cursor:crosshair}
+.sidecard{background:#1b2535;border:1px solid #34435a;padding:16px;border-radius:12px;margin-bottom:13px}
+h2{font-size:15px;margin:0 0 14px}
+label.field{display:block;font-size:12px;color:#b9c6d9;margin:12px 0 6px}
+input[type=text]{width:100%;padding:11px 10px;border:1px solid #465675;border-radius:7px;color:white;background:#0d1727;font-size:14px}
+#thumb{margin:12px auto 2px;max-width:100%;max-height:190px;display:block;object-fit:contain;border-radius:6px}
+.help{color:#aebccc;font-size:12px;line-height:1.7;margin:10px 0 0}
+#list{display:flex;flex-direction:column;gap:7px;max-height:240px;overflow:auto}
+.listitem{width:100%;justify-content:flex-start;text-align:left;white-space:normal;line-height:1.45}
+#preview{position:fixed;z-index:100;display:none;pointer-events:none;max-width:min(600px,78vw);padding:10px;background:#fff;color:#111827;border:1px solid #bdc6d5;border-radius:10px;box-shadow:0 14px 55px #0009}
+#preview strong{display:block;font-size:15px;line-height:1.5;margin:0 0 6px}
+#preview img{display:block;max-width:min(575px,73vw);max-height:64vh;width:auto;height:auto;object-fit:contain;border-radius:4px}
+#preview .noimage{color:#455267;font-size:12px;padding:6px}
+.footer{margin:12px 0 0;color:#90a3bf;font-size:12px;line-height:1.7}
+@media(max-width:850px){main{grid-template-columns:1fr}#boardFrame{min-height:250px}#baseImage{max-height:60vh}}
+</style>
+</head>
+<body>
+<header><h1>사진 호버 팝업 제작기</h1><p class="sub">그림 위에 점을 찍고 사진을 연결하세요. 인터넷 연결이나 로그인은 필요하지 않습니다.</p></header>
+<main>
+<section class="boardcol">
+  <div class="toolbar">
+   <label class="uploadbtn">① 기본 그림 불러오기<input id="baseInput" type="file" accept="image/*"></label>
+   <label class="uploadbtn">기존 발표·작업 파일 가져오기<input id="importInput" type="file" accept=".html,text/html"></label>
+   <button id="addBtn" disabled>② 점 추가</button>
+   <button id="exportBtn" class="primary" disabled>③ 발표용 HTML 저장</button>
+   <button id="saveBtn" disabled>수정 가능한 작업 파일 저장</button>
+  </div>
+  <div id="boardFrame"><div id="board"><div id="empty">먼저 기본 그림(중앙 캐릭터 또는 마인드맵 이미지)을 불러오세요.</div><img id="baseImage" alt="기본 그림" style="display:none"></div></div>
+  <p class="footer" id="hint">기본 그림을 불러온 뒤, '점 추가'를 누르고 원하는 위치를 클릭하세요.</p>
+</section>
+<aside class="sidebar">
+ <div class="sidecard"><h2>선택한 점 편집</h2>
+  <div id="editorEmpty" class="help">그림의 점을 선택하면 여기서 이름과 사진을 설정할 수 있습니다.</div>
+  <div id="editor" style="display:none">
+   <label for="labelInput" class="field">점 이름</label><input id="labelInput" type="text" placeholder="예: 백혈병">
+   <label class="field">마우스를 올리면 표시할 사진</label><label class="uploadbtn" style="width:100%">사진 등록 또는 교체<input id="detailInput" type="file" accept="image/*"></label>
+   <img id="thumb" alt="등록된 설명 사진" style="display:none">
+   <p id="photoStatus" class="help">사진을 등록하세요.</p>
+   <button id="deleteBtn" class="danger" style="width:100%;margin-top:13px">이 점 삭제</button>
+  </div>
+ </div>
+ <div class="sidecard"><h2>등록된 점</h2><div id="list"><p class="help">아직 등록된 점이 없습니다.</p></div></div>
+ <div class="sidecard"><h2>이용 순서</h2><p class="help">① 그림 불러오기 → ② 점 추가 후 그림 클릭 → 사진 등록 → ③ 발표용 HTML 저장</p><p class="help">발표용 HTML은 사진까지 포함된 파일 하나입니다. 발표할 컴퓨터에서 더블클릭하면 열립니다.</p><p class="help">기존 발표용·작업용 HTML을 <b>가져오기</b>로 열어서 점과 사진을 유지한 채 다시 저장할 수 있습니다. 작업이 자동 저장되지는 않습니다.</p></div>
+</aside>
+</main>
+<div id="preview" aria-hidden="true"><strong id="previewTitle"></strong><img id="previewImage" alt="팝업 자료"><div id="previewNoImage" class="noimage">등록된 사진이 없습니다.</div></div>
+<script id="savedData" type="application/json">{"base":"","spots":[]}</script>
+<script>
+(() => {
+'use strict';
+const $ = id=>document.getElementById(id);
+let state = JSON.parse($('savedData').textContent || '{"base":"","spots":[]}');
+let selected = null, adding = false, hoverId = null;
+const base = $('baseImage'), board = $('board'), preview = $('preview');
+const readText = file=>new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(reader.error);reader.readAsText(file,'utf-8')});
+const readImg = file=>new Promise((resolve,reject)=>{if(!file){reject(new Error('파일이 없습니다.'));return} const reader = new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(reader.error);reader.readAsDataURL(file)});
+function render(){
+ const loaded=!!state.base;
+ base.src=state.base || '';
+ base.style.display=loaded?'block':'none'; $('empty').style.display=loaded?'none':'block';
+ $('addBtn').disabled=!loaded; $('exportBtn').disabled=!loaded; $('saveBtn').disabled=!loaded;
+ $('addBtn').classList.toggle('active',adding); $('addBtn').textContent=adding?'그림에서 점 찍기 (종료하려면 클릭)':'② 점 추가';
+ board.classList.toggle('adding',adding);
+ board.querySelectorAll('.dot').forEach(n=>n.remove());
+ state.spots.forEach(s=>{const b=document.createElement('button');b.type='button';b.className='dot'+(s.id===selected?' selected':'');b.style.left=s.x+'%';b.style.top=s.y+'%';b.setAttribute('aria-label',s.label||'새 점');b.title='';b.addEventListener('click',e=>{e.stopPropagation();selected=s.id;adding=false;render();showPreview(s,e)});b.addEventListener('mouseenter',e=>showPreview(s,e));b.addEventListener('mousemove',positionPreview);b.addEventListener('mouseleave',()=>hidePreview());board.appendChild(b)});
+ const s=state.spots.find(v=>v.id===selected);
+ $('editor').style.display=s?'block':'none';$('editorEmpty').style.display=s?'none':'block';
+ if(s){$('labelInput').value=s.label||'';$('thumb').style.display=s.image?'block':'none';if(s.image)$('thumb').src=s.image;$('photoStatus').textContent=s.image?'사진 등록 완료':'아직 사진이 등록되지 않았습니다.'}
+ const list=$('list');list.replaceChildren();
+ if(!state.spots.length){const p=document.createElement('p');p.className='help';p.textContent='아직 등록된 점이 없습니다.';list.appendChild(p)}
+ else state.spots.forEach((p,i)=>{const b=document.createElement('button');b.className='listitem'+(selected===p.id?' active':'');b.textContent=(i+1)+'. '+(p.label||'이름 없는 점')+(p.image?' · 사진 있음':' · 사진 없음');b.onclick=()=>{selected=p.id;adding=false;render()};list.appendChild(b)})
+}
+function positionPreview(e){if(preview.style.display!=='block')return;let x=e.clientX+23,y=e.clientY-14;const r=preview.getBoundingClientRect();if(x+r.width>window.innerWidth-12)x=e.clientX-r.width-23;if(x<8)x=8;if(y+r.height>window.innerHeight-12)y=window.innerHeight-r.height-12;if(y<8)y=8;preview.style.left=x+'px';preview.style.top=y+'px'}
+function showPreview(s,e){hoverId=s.id;$('previewTitle').textContent=s.label||'설명 사진';$('previewImage').style.display=s.image?'block':'none';$('previewNoImage').style.display=s.image?'none':'block';if(s.image)$('previewImage').src=s.image;preview.style.left='0px';preview.style.top='0px';preview.style.display='block';positionPreview(e)}
+function hidePreview(){preview.style.display='none';hoverId=null}
+$('baseInput').addEventListener('change',async e=>{try{if(!e.target.files[0])return;state.base=await readImg(e.target.files[0]);adding=false;render()}catch(err){alert('그림을 읽을 수 없습니다. '+err.message)}e.target.value=''});
+$('importInput').addEventListener('change',async e=>{try{const file=e.target.files[0];if(!file)return;const html=await readText(file);const doc=new DOMParser().parseFromString(html,'text/html');const data=doc.getElementById('data')||doc.getElementById('savedData');if(!data)throw new Error('이 제작기로 저장한 HTML 파일이 아닙니다.');const imported=JSON.parse(data.textContent);if(typeof imported.base!=='string'||!Array.isArray(imported.spots))throw new Error('데이터 형식이 다릅니다.');state=imported;selected=null;adding=false;hidePreview();render();$('hint').textContent='기존 파일을 불러왔습니다. 내용을 확인한 뒤 발표용 HTML을 다시 저장하세요.'}catch(err){alert('파일을 불러오지 못했습니다. '+err.message)}e.target.value=''});
+$('addBtn').onclick=()=>{adding=!adding;hidePreview();render()};
+base.addEventListener('click',e=>{if(!adding)return;const r=base.getBoundingClientRect();const x=Math.max(0,Math.min(100,(e.clientX-r.left)/r.width*100));const y=Math.max(0,Math.min(100,(e.clientY-r.top)/r.height*100));const id=Date.now().toString(36)+Math.random().toString(36).slice(2);state.spots.push({id,x,y,label:'새 점',image:''});selected=id;adding=false;render()});
+$('labelInput').addEventListener('input',e=>{const s=state.spots.find(v=>v.id===selected);if(!s)return;s.label=e.target.value;board.querySelectorAll('.dot').forEach((b,i)=>b.setAttribute('aria-label',state.spots[i].label||'새 점'));const list=$('list');const items=list.querySelectorAll('button');items.forEach((b,i)=>b.textContent=(i+1)+'. '+(state.spots[i].label||'이름 없는 점')+(state.spots[i].image?' · 사진 있음':' · 사진 없음'))});
+$('labelInput').addEventListener('change',render);
+$('detailInput').addEventListener('change',async e=>{const id=selected;try{if(!e.target.files[0])return;const img=await readImg(e.target.files[0]);const s=state.spots.find(v=>v.id===id);if(s){s.image=img;render()}}catch(err){alert('사진을 읽을 수 없습니다. '+err.message)}e.target.value=''});
+$('deleteBtn').onclick=()=>{state.spots=state.spots.filter(s=>s.id!==selected);selected=null;hidePreview();render()};
+function safeJson(data){return JSON.stringify(data).replace(/</g,'\\u003c').replace(/>/g,'\\u003e').replace(/&/g,'\\u0026')}
+function download(content,name){const blob=new Blob([content],{type:'text/html;charset=utf-8'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000)}
+$('saveBtn').onclick=()=>{hidePreview();const clone=document.documentElement.cloneNode(true);const d=clone.querySelector('#savedData');d.textContent=safeJson(state);download('<!doctype html>\n'+clone.outerHTML,'사진_호버_작업파일.html')};
+$('exportBtn').onclick=()=>{hidePreview();download(buildPresentation(state),'사진_호버_발표용.html')};
+function buildPresentation(s){const json=safeJson(s);return `<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>사진 호버 발표</title>
+<style>*{box-sizing:border-box}body{margin:0;background:#141b29;font-family:system-ui,'Malgun Gothic',sans-serif;color:#fff;display:flex;align-items:center;justify-content:center;width:100vw;height:100vh;height:100dvh;overflow:hidden}.board{position:relative;line-height:0;max-width:100vw;max-height:100vh}.board>img{display:block;width:100%;height:100%;object-fit:contain}#fullBtn{position:fixed;z-index:20;top:12px;right:12px;border:1px solid #ffffff60;border-radius:8px;color:#fff;background:#131e32c9;padding:9px 12px;font:13px system-ui,'Malgun Gothic',sans-serif;cursor:pointer;opacity:.32;transition:opacity .15s}#fullBtn:hover,#fullBtn:focus{opacity:1}.dot{position:absolute;transform:translate(-50%,-50%);width:22px;height:22px;padding:0;border:0;border-radius:50%;background:transparent;box-shadow:none;cursor:pointer}.dot::after{content:"";position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:3px;height:3px;border-radius:50%;background:#d74764;pointer-events:none}.dot:hover,.dot:focus{background:transparent;box-shadow:none}.dot:focus-visible{outline:1px dotted #8da9d7;outline-offset:0}#preview{position:fixed;display:none;z-index:10;pointer-events:none;background:#fff;color:#151a27;border:1px solid #c5ccda;border-radius:10px;box-shadow:0 15px 60px #000a;padding:10px;max-width:80vw}#preview strong{display:block;font-size:16px;line-height:1.5;margin-bottom:7px}#preview img{display:block;max-width:min(620px,74vw);max-height:68vh;width:auto;height:auto;object-fit:contain}#preview small{font-size:12px;color:#455267}</style>
+</head><body><button id="fullBtn" type="button" title="전체화면 전환 (F11도 가능)">⛶ 전체화면</button><div class="board" id="board"><img id="base" alt="발표 그림"></div><div id="preview"><strong id="title"></strong><img id="photo" alt="설명 사진"><small id="missing">사진이 등록되지 않았습니다.</small></div>
+<script type="application/json" id="data">${json}<\/script>
+<script>(function(){'use strict';var s=JSON.parse(document.getElementById('data').textContent),board=document.getElementById('board'),pop=document.getElementById('preview'),photo=document.getElementById('photo'),missing=document.getElementById('missing'),title=document.getElementById('title'),active=null;var base=document.getElementById('base');function fitBoard(){var w=base.naturalWidth,h=base.naturalHeight;if(!w||!h)return;var scale=Math.min(innerWidth/w,innerHeight/h);board.style.width=Math.max(1,Math.floor(w*scale))+'px';board.style.height=Math.max(1,Math.floor(h*scale))+'px'}base.addEventListener('load',fitBoard);window.addEventListener('resize',function(){fitBoard();hide()});base.src=s.base;var fullBtn=document.getElementById('fullBtn');fullBtn.addEventListener('click',function(e){e.stopPropagation();if(document.fullscreenElement){document.exitFullscreen&&document.exitFullscreen()}else if(document.documentElement.requestFullscreen){document.documentElement.requestFullscreen().catch(function(){alert('전체화면 전환이 차단됐습니다. 크롬에서 F11 키를 눌러주세요.')})}else{alert('크롬에서 F11 키를 눌러 전체화면으로 전환하세요.')}});document.addEventListener('fullscreenchange',function(){fullBtn.textContent=document.fullscreenElement?'⛶ 전체화면 종료':'⛶ 전체화면';fitBoard();hide()});function pos(e){if(pop.style.display!=='block')return;var x=e.clientX+26,y=e.clientY-16,r=pop.getBoundingClientRect();if(x+r.width>innerWidth-10)x=e.clientX-r.width-26;if(x<8)x=8;if(y+r.height>innerHeight-10)y=innerHeight-r.height-10;if(y<8)y=8;pop.style.left=x+'px';pop.style.top=y+'px'}function show(p,e){active=p.id;title.textContent=p.label||'설명 사진';if(p.image){photo.src=p.image;photo.style.display='block';missing.style.display='none'}else{photo.style.display='none';missing.style.display='block'}pop.style.left='0px';pop.style.top='0px';pop.style.display='block';pos(e)}function hide(){pop.style.display='none';active=null}s.spots.forEach(function(p){var b=document.createElement('button');b.className='dot';b.type='button';b.setAttribute('aria-label',p.label||'점');b.style.left=p.x+'%';b.style.top=p.y+'%';b.addEventListener('mouseenter',function(e){show(p,e)});b.addEventListener('mousemove',pos);b.addEventListener('mouseleave',hide);b.addEventListener('click',function(e){e.stopPropagation();if(active===p.id&&pop.style.display==='block')hide();else show(p,e)});board.appendChild(b)});document.addEventListener('click',hide);window.addEventListener('keydown',function(e){if(e.key==='Escape')hide()})})();<\/script></body></html>`}
+render();
+})();
+</script>
+</body>
+</html>
